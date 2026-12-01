@@ -32,6 +32,7 @@ jobs:
 
       - name: Get sda-download-ui and user their server setup
         run: |
+          echo Getting and starting server setup
           git clone https://github.com/NBISweden/sda-download-ui.git
           pushd sda-download-ui/dev-tools || exit 1
           cp config.yaml.example config.yaml
@@ -61,6 +62,8 @@ jobs:
 
           for flags in "" "-usecgofuse"; do
 
+            echo Starting mount with flags "$flags"
+
             # Launch sdafs to mount
             ./sdafs -credentialsfile ./s3cmd.conf \
               -rootURL http://localhost:8085/ $flags \
@@ -76,15 +79,23 @@ jobs:
               exit 1
             fi
 
+            echo Tests done for flags "$flags"
             # Unmount
             umount "$MOUNT"
 
+            echo Unmounted for "$flags"
             sleep 2
             # sdafs should have quit now, so we should not see any process
             pgrep sdafs || exit 1
-
+            echo Process gone for "$flags", finished
           done
+          echo All done
 
+      - name: Get logs and shut down
+        if: always()
+        run: |
+          echo Will get logs from docker
           pushd sda-download-ui/dev-tools || exit 1
           docker compose -f sda-dev-stack.yml logs
+          echo Will get logs
           docker compose -f sda-dev-stack.yml down
