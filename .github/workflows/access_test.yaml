@@ -33,7 +33,7 @@ jobs:
       - name: Get sda-download-ui and user their server setup
         run: |
           git clone https://github.com/NBISweden/sda-download-ui.git
-          pushd sda-download-ui/dev-tools
+          pushd sda-download-ui/dev-tools || exit 1
           cp config.yaml.example config.yaml
           docker compose -f sda-dev-stack.yml up -d
 
@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
 
-          popd
+          popd || exit 1
 
           MOUNT=/tmp/mount$$
           # Set up config
@@ -59,7 +59,7 @@ jobs:
           echo "access_token = $TOKEN" > s3cmd.conf
           mkdir -p "$MOUNT"
 
-          for flags in "" "-usecgofuse"; do 
+          for flags in "" "-usecgofuse"; do
 
             # Launch sdafs to mount
             ./sdafs -credentialsfile ./s3cmd.conf \
@@ -71,7 +71,7 @@ jobs:
             find "$MOUNT" -type d -execdir ls -l '{}' +
 
             lines=$(find "$MOUNT" | wc -l)
-            if [ $lines -le 1 ]; then
+            if [ "$lines" -le 1 ]; then
               echo "Only $lines lines from find?"
               exit 1
             fi
@@ -85,6 +85,6 @@ jobs:
 
           done
 
-          pushd sda-download-ui/dev-tools
+          pushd sda-download-ui/dev-tools || exit 1
           docker compose -f sda-dev-stack.yml logs
           docker compose -f sda-dev-stack.yml down
