@@ -28,7 +28,7 @@ jobs:
         id: go
 
       - name: Build sdafs
-        run: go build -v ./...
+        run: go build -v ./cmd/sdafs/...
 
       - name: Get sda-download-ui and user their server setup
         run: |
