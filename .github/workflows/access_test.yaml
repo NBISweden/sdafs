@@ -1,9 +1,6 @@
 name: SDA Download access tests
 
-on:
-  pull_request:
-    paths:
-      - "**.go"
+on: pull_request
 
 permissions: {}
 
@@ -40,48 +37,54 @@ jobs:
           cp config.yaml.example config.yaml
           docker compose -f sda-dev-stack.yml up -d
 
+          TOKEN=""
           # Get a token
-          TOKEN=$(curl -s http://localhost:8001/tokens | jq -r '.[0]')
-          MOUNT=/tmp/mount$$
+          count=1
+          while [ -z "$TOKEN" ] && [ "$count" -lt 30 ]; do
+            TOKEN=$(curl -s http://localhost:8001/tokens | jq -r '.[0]' || true)
+            count=$((count+1))
+            sleep 1
+          done
+
+          if [ -z "$TOKEN" ]; then
+            echo "Got no token after waiting a long time, giving up"
+            exit 1
+          fi
 
           popd
+
+          MOUNT=/tmp/mount$$
           # Set up config
+
           echo "access_token = $TOKEN" > s3cmd.conf
           mkdir -p "$MOUNT"
 
-          # Launch sdafs to mount
-          ./sdafs -credentialsfile ./s3cmd.conf \
-            -rootURL http://localhost:8085/ \
-            "$MOUNT"
+          for flags in "" "-usecgofuse"; do 
 
-          # Do some operations that could trigger errors
-          find "$MOUNT" -type f -execdir wc '{}' +
-          find "$MOUNT" -type d -execdir ls -l '{}' +
+            # Launch sdafs to mount
+            ./sdafs -credentialsfile ./s3cmd.conf \
+              -rootURL http://localhost:8085/ $flags \
+              "$MOUNT"
 
-          # Unmount
-          umount "$MOUNT"
+            # Do some operations that could trigger errors
+            find "$MOUNT" -type f -execdir wc '{}' +
+            find "$MOUNT" -type d -execdir ls -l '{}' +
 
-          sleep 2
-          # sdafs should have quit now
-          pgrep sdafs || exit 1
+            lines=$(find "$MOUNT" | wc -l)
+            if [ $lines -le 1 ]; then
+              echo "Only $lines lines from find?"
+              exit 1
+            fi
 
+            # Unmount
+            umount "$MOUNT"
 
-          # Launch with cgofuse
-          ./sdafs -credentialsfile ./s3cmd.conf \
-            -rootURL http://localhost:8085/ \
-            -usecgofuse \
-            "$MOUNT"
+            sleep 2
+            # sdafs should have quit now, so we should not see any process
+            pgrep sdafs || exit 1
 
-          # Do some operations that could trigger errors
-          find "$MOUNT" -type f -execdir wc '{}' +
-          find "$MOUNT" -type d -execdir ls -l '{}' +
-
-          # Unmount
-          umount "$MOUNT"
-
-          sleep 2
-          # sdafs should have quit now
-          pgrep sdafs || exit 1
+          done
 
           pushd sda-download-ui/dev-tools
+          docker compose -f sda-dev-stack.yml logs
           docker compose -f sda-dev-stack.yml down
