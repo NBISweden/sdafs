@@ -38,6 +38,8 @@ jobs:
           cp config.yaml.example config.yaml
           docker compose -f sda-dev-stack.yml up -d
 
+      - name: Extract token and create config
+        run: |
           TOKEN=""
           # Get a token
           count=1
@@ -52,12 +54,14 @@ jobs:
             exit 1
           fi
 
-          popd || exit 1
+          # Set up config
+          echo "access_token = $TOKEN" > s3cmd.conf
+
+      - name: Do tests
+        run: |
 
           MOUNT=/tmp/mount$$
-          # Set up config
 
-          echo "access_token = $TOKEN" > s3cmd.conf
           mkdir -p "$MOUNT"
 
           for flags in "" "-usecgofuse"; do
@@ -79,7 +83,7 @@ jobs:
               exit 1
             fi
 
-            echo Tests done for flags "$flags"
+            echo Tests completed for flags "$flags"
             # Unmount
             umount "$MOUNT"
 
@@ -89,7 +93,7 @@ jobs:
             pgrep sdafs || exit 1
             echo Process gone for "$flags", finished
           done
-          echo All done
+          echo Success
 
       - name: Get logs and shut down
         if: always()
