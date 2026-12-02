@@ -30,7 +30,7 @@ jobs:
       - name: Build sdafs
         run: go build -v ./cmd/sdafs/...
 
-      - name: Get sda-download-ui and user their server setup
+      - name: Get sda-download-ui and use their server setup
         run: |
           echo Getting and starting server setup
           git clone https://github.com/NBISweden/sda-download-ui.git
