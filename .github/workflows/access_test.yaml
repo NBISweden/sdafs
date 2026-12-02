@@ -88,10 +88,22 @@ jobs:
             umount "$MOUNT"
 
             echo Unmounted for "$flags"
-            sleep 2
-            # sdafs should have quit now, so we should not see any process
-            pgrep sdafs || exit 1
-            echo Process gone for "$flags", finished
+
+            count=1
+            # sdafs should quit now, so we should not see any process,
+            # give some leniency though
+            while pgrep sdafs || [ "$count" -lt 30 ]; do
+              sleep 1
+              count=$((count+1))
+            done
+
+            if pgrep sdafs; then
+              echo "sdafs still around after unmount for $flags"
+              exit 1
+            else
+              echo Process gone for "$flags", finished
+            fi
+
           done
           echo Success
 
