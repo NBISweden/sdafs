@@ -134,7 +134,7 @@ jobs:
         if: always()
         run: |
           echo Will get logs from docker
-          pushd sda-download-ui/dev-tools || exit 1
+          cd sda-download-ui/dev-tools || exit 1
           docker compose -f sda-dev-stack.yml logs
           echo Will get logs
           docker compose -f sda-dev-stack.yml down
