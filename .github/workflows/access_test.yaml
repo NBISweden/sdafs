@@ -34,6 +34,9 @@ jobs:
         run: |
           echo Getting and starting server setup
           git clone https://github.com/NBISweden/sda-download-ui.git
+          # Use a known state
+          git checkout v0.2.0
+
           pushd sda-download-ui/dev-tools || exit 1
           cp config.yaml.example config.yaml
           docker compose -f sda-dev-stack.yml up -d
