@@ -38,7 +38,7 @@ jobs:
           cd sda-download-ui || exit 1
 
           # Use a known state
-          git checkout v0.2.0
+          git checkout 5b440345e798050b5de068dab141cf7e67599d16
 
           cd dev-tools || exit 1
           cp config.yaml.example config.yaml
@@ -47,7 +47,7 @@ jobs:
           # Wait for service to come up
           count=1
           up=no
-          while [ "$up" != yes ] && [ "$count" -lt 30 ]; do
+          while [ "$up" != yes ] && [ "$count" -lt 300 ]; do
             count=$((count+1))
             sleep 1
 
