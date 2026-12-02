@@ -38,6 +38,23 @@ jobs:
           cp config.yaml.example config.yaml
           docker compose -f sda-dev-stack.yml up -d
 
+          # Wait for service to come up
+          count=1
+          up=no
+          while [ "$up" != yes ] && [ "$count" -lt 30 ]; do
+            count=$((count+1))
+            sleep 1
+
+            if curl -sf http://localhost:8085/service-info; then
+              up=yes
+            fi
+          done
+
+          if [ "$up" != yes ]; then
+            echo Service not up after waiting
+            exit 1
+          fi
+
       - name: Extract token and create config
         run: |
           TOKEN=""
