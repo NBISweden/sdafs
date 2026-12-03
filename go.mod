@@ -19,7 +19,7 @@ require (
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/ini.v1 v1.68.0
 	k8s.io/klog/v2 v2.140.0
-	k8s.io/kubelet v0.37.2
+	k8s.io/kubelet v0.37.3
 )
 
 require (
