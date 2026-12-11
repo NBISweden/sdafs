@@ -1135,6 +1135,8 @@ func (s *SDAfs) GetInodeAttributes(
 	_ context.Context,
 	op *GetInodeAttributesOp) error {
 
+	slog.Debug("In getinodeattributes")
+
 	in, ok := s.getInodeOK(op.Inode)
 	if !ok {
 		return ENOENT
@@ -1190,6 +1192,8 @@ func (s *SDAfs) LookUpInode(
 	_ context.Context,
 	op *LookUpInodeOp) error {
 
+	slog.Debug("In lookupinode")
+
 	parent, ok := s.getInodeOK(op.Parent)
 	if !ok {
 		return ENOENT
@@ -1242,6 +1246,8 @@ func (s *SDAfs) StatFS(
 func (s *SDAfs) OpenFile(
 	_ context.Context,
 	op *OpenFileOp) error {
+
+	slog.Debug("In openfile")
 
 	err := s.checkPerms(&op.OpContext)
 	if err != nil {
@@ -1397,6 +1403,8 @@ func (s *SDAfs) ReleaseFileHandle(
 	_ context.Context,
 	op *ReleaseFileHandleOp) error {
 
+	slog.Debug("In releasefilehandle")
+
 	s.maplock.Lock()
 
 	r, exist := s.handles[op.Handle]
@@ -1461,6 +1469,7 @@ func (s *SDAfs) getNewIDLocked() (HandleID, error) {
 func (s *SDAfs) ReadFile(
 	_ context.Context,
 	op *ReadFileOp) error {
+	slog.Debug("In readfile")
 
 	s.maplock.RLock()
 	r, exist := s.handles[op.Handle]
@@ -1505,6 +1514,8 @@ func (s *SDAfs) OpenDir(
 	_ context.Context,
 	op *OpenDirOp) error {
 
+	slog.Debug("In opendir")
+
 	// Just check if access is allowed
 	return s.checkPerms(&op.OpContext)
 }
@@ -1512,6 +1523,8 @@ func (s *SDAfs) OpenDir(
 func (s *SDAfs) ReadDir(
 	_ context.Context,
 	op *ReadDirOp) error {
+
+	slog.Debug("In readdir")
 
 	info, ok := s.getInodeOK(op.Inode)
 	if !ok {
