@@ -8,6 +8,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"runtime"
 	"syscall"
 
 	"github.com/NBISweden/sdafs/internal/cgofuseadapter"
@@ -20,6 +21,13 @@ const DAEMON_MARKER = "SDAFS_DAEMON"
 const DAEMON_VALUE = "yes"
 
 func doMount(c mainConfig, fs *sdafs.SDAfs) (cgofuseadapter.MountedFS, error) {
+
+	var opts map[string]string
+
+	if runtime.GOOS == "darwin" {
+		opts = make(map[string]string)
+		opts["backend"] = "fskit"
+	}
 
 	mountConfig := &fuse.MountConfig{
 		ReadOnly:                  true,
