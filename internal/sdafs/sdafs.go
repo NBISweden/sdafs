@@ -705,13 +705,14 @@ func (s *SDAfs) createRoot() error {
 	entries := make([]Dirent, 0)
 
 	dirAttrs := InodeAttributes{
-		Nlink: 1,
-		Mode:  s.DirPerms | os.ModeDir,
-		Uid:   s.Owner,
-		Gid:   s.Group,
-		Mtime: s.startTime,
-		Ctime: s.startTime,
-		Atime: s.startTime,
+		Nlink:  1,
+		Mode:   s.DirPerms | os.ModeDir,
+		Uid:    s.Owner,
+		Gid:    s.Group,
+		Mtime:  s.startTime,
+		Ctime:  s.startTime,
+		Atime:  s.startTime,
+		Crtime: s.startTime,
 	}
 
 	root := inode{dir: true,
@@ -731,6 +732,7 @@ func (s *SDAfs) createRoot() error {
 		datasetAttrs.Atime = ts
 		datasetAttrs.Ctime = ts
 		datasetAttrs.Mtime = ts
+		datasetAttrs.Crtime = ts
 
 		datasetInode := inode{
 			attr:    datasetAttrs,
@@ -863,13 +865,14 @@ func (s *SDAfs) attachSDAObject(dirs map[string]*inode,
 
 		dirInode := inode{
 			attr: InodeAttributes{
-				Nlink: 1,
-				Mode:  s.DirPerms | os.ModeDir,
-				Uid:   s.Owner,
-				Gid:   s.Group,
-				Mtime: s.startTime,
-				Ctime: s.startTime,
-				Atime: s.startTime,
+				Nlink:  1,
+				Mode:   s.DirPerms | os.ModeDir,
+				Uid:    s.Owner,
+				Gid:    s.Group,
+				Mtime:  s.startTime,
+				Ctime:  s.startTime,
+				Atime:  s.startTime,
+				Crtime: s.startTime,
 			},
 			dir:     true,
 			dataset: dataSetName,
@@ -899,14 +902,15 @@ func (s *SDAfs) attachSDAObject(dirs map[string]*inode,
 
 	fInode := inode{
 		attr: InodeAttributes{
-			Nlink: 1,
-			Uid:   s.Owner,
-			Gid:   s.Group,
-			Mtime: entry.Timestamp,
-			Ctime: entry.Timestamp,
-			Atime: entry.Timestamp,
-			Mode:  s.FilePerms,
-			Size:  entry.DecryptedFileSize,
+			Nlink:  1,
+			Uid:    s.Owner,
+			Gid:    s.Group,
+			Mtime:  entry.Timestamp,
+			Ctime:  entry.Timestamp,
+			Atime:  entry.Timestamp,
+			Crtime: entry.Timestamp,
+			Mode:   s.FilePerms,
+			Size:   entry.DecryptedFileSize,
 		},
 		dir:         false,
 		dataset:     dataSetName,
