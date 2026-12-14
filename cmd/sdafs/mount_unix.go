@@ -33,6 +33,7 @@ func doMount(c mainConfig, fs *sdafs.SDAfs) (cgofuseadapter.MountedFS, error) {
 		ReadOnly:                true,
 		FuseImpl:                fuse.FUSEImplMacFUSE,
 		DisableWritebackCaching: true,
+		Options:                 opts,
 		//DebugLogger:               log,
 		//ErrorLogger:               log,
 		DisableDefaultPermissions: true,
