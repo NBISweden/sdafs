@@ -1135,14 +1135,22 @@ func (s *SDAfs) GetInodeAttributes(
 	_ context.Context,
 	op *GetInodeAttributesOp) error {
 
-	slog.Debug("In getinodeattributes")
+	op.AttributesExpiration = time.Now().Add(10 * time.Hour)
+
+	slog.Debug("In getinodeattributes", "inode", op.Inode, "expires", op.AttributesExpiration)
 
 	in, ok := s.getInodeOK(op.Inode)
 	if !ok {
+		slog.Debug("In getinodeattributes - not found")
+
 		return ENOENT
 	}
 
+	slog.Debug("In getinodeattributes - good")
+
 	op.Attributes = in.attr
+
+	slog.Debug("In getinodeattributes - nil return", "inodeattributes", op.Attributes)
 
 	return nil
 }

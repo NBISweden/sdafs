@@ -24,6 +24,9 @@ func doMount(c mainConfig, fs *sdafs.SDAfs) (cgofuseadapter.MountedFS, error) {
 	mountConfig := &fuse.MountConfig{
 		ReadOnly:                  true,
 		FuseImpl:                  fuse.FUSEImplMacFUSE,
+		DisableWritebackCaching:   true,
+		DebugLogger:               log,
+		ErrorLogger:               log,
 		DisableDefaultPermissions: true,
 		FSName:                    fmt.Sprintf("SDA_%s", c.sdafsconf.RootURL),
 		VolumeName:                fmt.Sprintf("SDA mount of %s", c.sdafsconf.RootURL),

@@ -1,4 +1,4 @@
-//go:build (cgo && !darwin && !(linux && arm64)) || windows
+//go:build cgo || windows
 
 // On windows, cgofuse is supported without cgo
 
