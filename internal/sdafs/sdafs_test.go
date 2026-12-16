@@ -68,7 +68,11 @@ func gid() uint32 {
 func preLoadDatasetResponses(t *testing.T) {
 	httpmock.RegisterResponder("GET", "https://my.sda.local/datasets",
 		httpmock.NewStringResponder(200, `{"datasets": ["dataset1", "dataset2", "dataset3"], 
-		"nextPageToken": null}`))
+		"nextPageToken": "next1"}`))
+
+	httpmock.RegisterResponder("GET", "https://my.sda.local/datasets?pageToken=next1",
+		httpmock.NewStringResponder(200, `{"datasets": ["dataset4", "dataset5", "dataset6"] 
+		}`))
 
 	httpmock.RegisterResponder("GET", "https://my.sda.local/service-info",
 		httpmock.NewStringResponder(200, SERVICEINFO))
@@ -82,10 +86,36 @@ func preLoadDatasetResponses(t *testing.T) {
 	httpmock.RegisterResponder("GET",
 		"https://my.sda.local/datasets/dataset3",
 		httpmock.NewStringResponder(200, `{"files": 1000, "size":2000, "date":"2023-06-30T14:06:58Z"}`))
+	httpmock.RegisterResponder("GET",
+		"https://my.sda.local/datasets/dataset4",
+		httpmock.NewStringResponder(200, `{"files": 1000, "size":2000, "date":"2023-06-30T14:06:58Z"}`))
+	httpmock.RegisterResponder("GET",
+		"https://my.sda.local/datasets/dataset5",
+		httpmock.NewStringResponder(200, `{"files": 1000, "size":2000, "date":"2023-06-30T14:06:58Z"}`))
+	httpmock.RegisterResponder("GET",
+		"https://my.sda.local/datasets/dataset6",
+		httpmock.NewStringResponder(200, `{"files": 1000, "size":2000, "date":"2023-06-30T14:06:58Z"}`))
 
 	httpmock.RegisterResponder("GET",
 		"https://my.sda.local/datasets/dataset1/files",
-		httpmock.NewStringResponder(200, `{"files": [], "nextPageToken":null}`))
+		httpmock.NewStringResponder(200, `{"files": [], "nextPageToken":"next1"}`))
+
+	httpmock.RegisterResponder("GET",
+		"https://my.sda.local/datasets/dataset1/files?pageToken=next1",
+		httpmock.NewStringResponder(200, `{"files": [], "nextPageToken":"next2"}`))
+
+	httpmock.RegisterResponder("GET",
+		"https://my.sda.local/datasets/dataset1/files?pageToken=next2",
+		httpmock.NewStringResponder(200, `{"files": [
+		  { "fileId": "10", 
+			"filePath":"file1",
+			"size": 14000
+		}],  "nextPageToken":"next3"}`))
+
+	// incorrect
+	httpmock.RegisterResponder("GET",
+		"https://my.sda.local/datasets/dataset1/files?pageToken=next3",
+		httpmock.NewStringResponder(200, `{}`))
 
 	httpmock.RegisterResponder("GET",
 		"https://my.sda.local/datasets/dataset1",
@@ -431,7 +461,7 @@ func TestNewSDAfs(t *testing.T) {
 	assert.NotNil(t, sda, "Did not get a sda when we should")
 
 	assert.NotNil(t, sda.inodes, "inodes in sda is nil")
-	assert.Equal(t, 4, len(sda.inodes), "inodes in sda is unexpected length")
+	assert.Equal(t, 7, len(sda.inodes), "inodes in sda is unexpected length")
 
 	// Test certificate handling
 
@@ -465,12 +495,13 @@ func TestDatasetLoad(t *testing.T) {
 	sda, err := NewSDAfs(&c)
 	assert.Nil(t, err, "Unexpected error")
 	assert.NotNil(t, sda.datasets, "No datasets although no error")
-	assert.Equal(t, []string{"dataset1", "dataset2", "dataset3"}, sda.datasets)
+	assert.Equal(t, []string{"dataset1", "dataset2", "dataset3",
+		"dataset4", "dataset5", "dataset6"}, sda.datasets)
 
 	assert.NotNil(t, sda, "Did not get a sda when we should")
 
 	assert.NotNil(t, sda.inodes, "inodes in sda is nil")
-	assert.Equal(t, 4, len(sda.inodes), "inodes in sda is unexpected length")
+	assert.Equal(t, 7, len(sda.inodes), "inodes in sda is unexpected length")
 
 	// NB: inodes is a map, not an array
 	err = sda.checkLoaded(sda.inodes[2])
@@ -484,12 +515,12 @@ func TestDatasetLoad(t *testing.T) {
 
 	err = sda.checkLoaded(sda.inodes[4])
 	assert.Nil(t, err, "Unexpected error")
-	assert.Equal(t, 8, len(sda.inodes), "inodes in sda is unexpected length")
+	assert.Equal(t, 12, len(sda.inodes), "inodes in sda is unexpected length")
 
 	// Repeat should just return directly with the same visible result
 	err = sda.checkLoaded(sda.inodes[4])
 	assert.Nil(t, err, "Unexpected error")
-	assert.Equal(t, 8, len(sda.inodes), "inodes in sda is unexpected length")
+	assert.Equal(t, 12, len(sda.inodes), "inodes in sda is unexpected length")
 
 	// Test if DatasetsToShow is respected and works as expected
 
@@ -501,9 +532,10 @@ func TestDatasetLoad(t *testing.T) {
 	sda.conf.DatasetsToShow = []string{}
 	err = sda.getDatasets()
 	assert.Nil(t, err, "Unexpected error")
-	assert.Equal(t, []string{"dataset1", "dataset2", "dataset3"}, sda.datasets)
+	assert.Equal(t, []string{"dataset1", "dataset2", "dataset3",
+		"dataset4", "dataset5", "dataset6"}, sda.datasets)
 
-	sda.conf.DatasetsToShow = []string{"dataset4"}
+	sda.conf.DatasetsToShow = []string{"dataset7"}
 	err = sda.getDatasets()
 	assert.Nil(t, err, "Unexpected error")
 	assert.Equal(t, []string{}, sda.datasets)
