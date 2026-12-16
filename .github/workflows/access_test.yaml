@@ -87,7 +87,7 @@ jobs:
 
           mkdir -p "$MOUNT"
 
-          for flags in "" "-usecgofuse"; do
+          for flags in ""; do
 
             echo Starting mount with flags "$flags"
 

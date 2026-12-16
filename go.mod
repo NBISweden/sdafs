@@ -6,13 +6,12 @@ require (
 	github.com/container-storage-interface/spec v1.14.0
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/google/uuid v1.6.0
-	github.com/jacobsa/fuse v0.0.0-20260630194014-a124548f6da7
+	github.com/hanwen/go-fuse/v3 v3.0.0-rc1
 	github.com/jarcoal/httpmock v1.4.2
 	github.com/neicnordic/crypt4gh v1.16.0
 	github.com/pbnjay/memory v0.0.0-20210728143218-7b4eea64cf58
 	github.com/stretchr/testify v1.12.1
 	github.com/tj/assert v0.0.3
-	github.com/winfsp/cgofuse v1.6.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
 	google.golang.org/grpc v1.85.1

@@ -1,20 +1,16 @@
-//go:build windows
-
 package sdafs
 
-// Compatibility layer to allow for builds for Windows by excluding jacobsa
-// fuse completely -
-// here we provide types to use to replace those of jacobsa
+// Types used for the operations SDAfs provides. These are independent of any
+// FUSE library, the translation to the FUSE layer in use is done by
+// internal/gofuseadapter.
 
 import (
-	"encoding/binary"
-	"log/slog"
 	"os"
 	"syscall"
 	"time"
 )
 
-// Dirent
+// Dirent is a directory entry
 type Dirent struct {
 	Offset DirOffset
 
@@ -22,6 +18,7 @@ type Dirent struct {
 	Name  string
 }
 
+// InodeAttributes holds the attributes we present for an inode
 type InodeAttributes struct {
 	Size uint64
 
@@ -53,61 +50,18 @@ const EINVAL = syscall.EINVAL
 const EACCES = syscall.EACCES
 const EAGAIN = syscall.EAGAIN
 
-type notImplemented struct {
-}
-
-// writeDirent adds the directory entry d to the buffer and
-// returns the used length. 8-byte alignment
-func writeDirent(out []byte, d Dirent) int {
-	pad := (8 - len(d.Name)%8) % 8
-
-	if len(out) < 24+len(d.Name)+pad {
-		slog.Debug("bailing as out is too short", "out", len(out), "needed", 24+len(d.Name)+pad)
-		return 0
-	}
-
-	_, err := binary.Encode(out[:8], binary.NativeEndian, &d.Inode)
-	if err != nil {
-		slog.Error("couldn't store direntry inode", "err", err)
-		return 0
-	}
-
-	_, err = binary.Encode(out[8:16], binary.NativeEndian, &d.Offset)
-	if err != nil {
-		slog.Error("couldn't store direntry offset", "err", err)
-		return 0
-	}
-
-	var nameLength uint32 = uint32(len(d.Name))
-	_, err = binary.Encode(out[16:20], binary.NativeEndian, &nameLength)
-	if err != nil {
-		slog.Error("couldn't store direntry name length", "err", err)
-		return 0
-	}
-
-	var zero uint32
-	_, err = binary.Encode(out[20:24], binary.NativeEndian, &zero)
-	if err != nil {
-		slog.Error("couldn't zero direntry type", "err", err)
-		return 0
-	}
-
-	copy(out[24:], d.Name)
-
-	return 24 + pad + len(d.Name)
-
-}
-
+// OpContext carries information about the caller of an operation
 type OpContext struct {
 	Uid uint32
 }
 
+// ReadDirOp lists the entries of a directory, starting at Offset. The
+// entries are returned in Entries.
 type ReadDirOp struct {
-	Inode     InodeID
-	Handle    HandleID
-	Offset    DirOffset
-	Dst       []byte
-	BytesRead int
+	Inode   InodeID
+	Handle  HandleID
+	Offset  DirOffset
+	Entries []Dirent
 }
 
 type OpenDirOp struct {

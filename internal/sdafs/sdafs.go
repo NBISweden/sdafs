@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/net/publicsuffix"
@@ -49,15 +50,15 @@ const fallbackGid = 0
 
 // SDAfs is the main structure to keep track of our SDA connection
 type SDAfs struct {
-	notImplemented
 	conf *Conf
 
 	// datasets will be loaded at start to the datasets we have access to
 	// we don't try to pick up on new access grants made available after load
 	datasets []string
 
-	// loading keeps track of datasets *currently* being fetched
-	loading map[string]bool
+	// loading keeps track of datasets *currently* being fetched, the channel
+	// is closed when the fetch is done
+	loading map[string]chan struct{}
 
 	// publicC4GHkey is the key we to present for reencryption
 	publicC4GHkey string
@@ -286,7 +287,7 @@ func (s *SDAfs) initMaps() {
 	}
 
 	if s.loading == nil {
-		s.loading = make(map[string]bool)
+		s.loading = make(map[string]chan struct{})
 	}
 }
 
@@ -1164,24 +1165,39 @@ func (s *SDAfs) GetInodeAttributes(
 	return nil
 }
 
-// checkLoaded checks if the dataset the inode is the base for is already loaded
-func (s *SDAfs) checkLoaded(i *inode) error {
+// checkLoaded checks if the dataset the inode is the base for is already
+// loaded and loads it if not. If someone else is already loading the dataset,
+// it waits for that to finish.
+func (s *SDAfs) checkLoaded(ctx context.Context, i *inode) error {
 	s.maplock.Lock()
 
-	if i.loaded {
+	for {
+		if i.loaded {
+			s.maplock.Unlock()
+			return nil
+		}
+
+		wait, exists := s.loading[i.dataset]
+		if !exists {
+			break
+		}
+
+		// Someone else is loading this dataset, wait for them to finish and
+		// check again (if they failed, we'll give it a go ourselves)
 		s.maplock.Unlock()
-		return nil
+
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return fmt.Errorf("interrupted while waiting for %s to load: %w",
+				i.dataset, syscall.EINTR)
+		}
+
+		s.maplock.Lock()
 	}
 
-	_, exists := s.loading[i.dataset]
-	// Check if we're already loading this and fail if we're doing that.
-	if exists {
-		s.maplock.Unlock()
-		return fmt.Errorf("already in the process of loading %s: %w", i.dataset,
-			EAGAIN)
-	}
-
-	s.loading[i.dataset] = true
+	done := make(chan struct{})
+	s.loading[i.dataset] = done
 	s.maplock.Unlock()
 
 	slog.Info("Loading dataset", "dataset", i.dataset)
@@ -1190,7 +1206,11 @@ func (s *SDAfs) checkLoaded(i *inode) error {
 
 	s.maplock.Lock()
 	delete(s.loading, i.dataset)
+	if err == nil {
+		i.loaded = true
+	}
 	s.maplock.Unlock()
+	close(done)
 
 	if err != nil {
 		slog.Error("Couldn't load dataset",
@@ -1198,15 +1218,12 @@ func (s *SDAfs) checkLoaded(i *inode) error {
 			"error", err)
 		return fmt.Errorf("couldn't load dataset %s: %w", i.dataset, err)
 	}
-	s.maplock.Lock()
-	i.loaded = true
-	s.maplock.Unlock()
 
 	return nil
 }
 
 func (s *SDAfs) LookUpInode(
-	_ context.Context,
+	ctx context.Context,
 	op *LookUpInodeOp) error {
 
 	parent, ok := s.getInodeOK(op.Parent)
@@ -1215,7 +1232,7 @@ func (s *SDAfs) LookUpInode(
 	}
 
 	if parent.key == "/" {
-		err := s.checkLoaded(parent)
+		err := s.checkLoaded(ctx, parent)
 
 		if err != nil {
 			slog.Info("Returning error from LookUpInode",
@@ -1505,20 +1522,23 @@ func (s *SDAfs) ReadFile(
 		return EIO
 	}
 
-	op.BytesRead, err = r.reader.Read(op.Dst)
-
-	if err != nil && err != io.EOF {
-		slog.Info("Reading gave error",
-			"handle", op.Handle,
-			"error", err)
-	}
+	// A short read is taken as end of file, so make sure to fill the buffer
+	// if we can
+	op.BytesRead, err = io.ReadFull(r.reader, op.Dst)
 
 	// Special case: FUSE doesn't expect us to return io.EOF.
-	if err == io.EOF {
+	if err == io.EOF || err == io.ErrUnexpectedEOF {
 		return nil
 	}
 
-	return err
+	if err != nil {
+		slog.Info("Reading gave error",
+			"handle", op.Handle,
+			"error", err)
+		return fmt.Errorf("read failed: %w", EIO)
+	}
+
+	return nil
 }
 func (s *SDAfs) OpenDir(
 	_ context.Context,
@@ -1529,7 +1549,7 @@ func (s *SDAfs) OpenDir(
 }
 
 func (s *SDAfs) ReadDir(
-	_ context.Context,
+	ctx context.Context,
 	op *ReadDirOp) error {
 
 	info, ok := s.getInodeOK(op.Inode)
@@ -1546,13 +1566,14 @@ func (s *SDAfs) ReadDir(
 	}
 
 	if info.key == "/" {
-		err := s.checkLoaded(info)
+		err := s.checkLoaded(ctx, info)
 		if err != nil {
-			// Don't log here, rely on upper level logging if it's interesting
-			// (we don't want many, many lines for EAGAIN)
 			return fmt.Errorf("ReadDir got an error from checkLoaded: %w", err)
 		}
 	}
+
+	s.maplock.RLock()
+	defer s.maplock.RUnlock()
 
 	entries := info.entries
 
@@ -1560,16 +1581,7 @@ func (s *SDAfs) ReadDir(
 		return nil
 	}
 
-	entries = entries[op.Offset:]
-
-	for _, entry := range entries {
-		n := writeDirent(op.Dst[op.BytesRead:], entry)
-		if n == 0 {
-			break
-		}
-
-		op.BytesRead += n
-	}
+	op.Entries = slices.Clone(entries[op.Offset:])
 
 	return nil
 }

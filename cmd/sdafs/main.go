@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NBISweden/sdafs/internal/cgofuseadapter"
+	"github.com/NBISweden/sdafs/internal/gofuseadapter"
 	"github.com/pbnjay/memory"
 
 	"github.com/NBISweden/sdafs/internal/sdafs"
@@ -48,15 +48,14 @@ func usage() {
 
 // mainConfig holds the configuration
 type mainConfig struct {
-	mountPoint     string
-	foreground     bool
-	logFile        string
-	sdafsconf      *sdafs.Conf
-	open           bool
-	logLevel       slog.Level
-	cgofuse        bool
-	cgofuseOptions string
-	run            string
+	mountPoint string
+	foreground bool
+	logFile    string
+	sdafsconf  *sdafs.Conf
+	open       bool
+	logLevel   slog.Level
+	fuseDebug  bool
+	run        string
 }
 
 // mainConfig makes the configuration structure from whatever sources applies
@@ -72,8 +71,7 @@ func getConfigs() mainConfig {
 	var logLevel int
 	var owner uint
 	var group uint
-	var cgofuse bool
-	var cgofuseOptions string
+	var fuseDebug bool
 	var http1, http2 bool
 	var maxIdleConns uint
 	var showVersion bool
@@ -124,20 +122,10 @@ func getConfigs() mainConfig {
 			", this might help in some situations where regular mounts are not allowed")
 	}
 
-	// cgofuse mandatory on Windows, may be an option for some platforms
-	if runtime.GOOS != "windows" && cgofuseadapter.CGOFuseAvailable() {
-		flag.BoolVar(&cgofuse, "usecgofuse", false, "Use alternate fuse layer for wider availability (implies open)")
-		flag.StringVar(&cgofuseOptions, "cgofuseoptions", "", "Options passed to cgofuse mount")
-	}
-
-	if runtime.GOOS != "windows" && !cgofuseadapter.CGOFuseAvailable() {
-		cgofuse = false
-	}
+	flag.BoolVar(&fuseDebug, "fusedebug", false, "Log all FUSE requests (verbose)")
 
 	if runtime.GOOS == "windows" {
 		open = true
-		cgofuse = true
-		flag.StringVar(&cgofuseOptions, "cgofuseoptions", "", "Options passed to cgofuse mount")
 	} else {
 		// Platforms other than Windows doesn't have open mandatory
 		flag.BoolVar(&open, "open", false, "Set permissions allowing access by others than the user")
@@ -242,7 +230,7 @@ func getConfigs() mainConfig {
 		conf.GID = uint32(group)
 	}
 
-	if cgofuse || open {
+	if open {
 		conf.SpecifyDirPerms = true
 		conf.SpecifyFilePerms = true
 
@@ -271,14 +259,13 @@ func getConfigs() mainConfig {
 	}
 
 	m := mainConfig{mountPoint: mountPoint,
-		sdafsconf:      &conf,
-		foreground:     foreground,
-		logFile:        useLogFile,
-		open:           open,
-		logLevel:       slog.Level(logLevel),
-		cgofuse:        cgofuse,
-		cgofuseOptions: cgofuseOptions,
-		run:            run,
+		sdafsconf:  &conf,
+		foreground: foreground,
+		logFile:    useLogFile,
+		open:       open,
+		logLevel:   slog.Level(logLevel),
+		fuseDebug:  fuseDebug,
+		run:        run,
 	}
 
 	return m
@@ -357,7 +344,7 @@ func main() {
 	}
 
 	if c.run != "" {
-		err = reExecRun(&c)
+		err = reExecRun(&c, mount)
 
 		// Only returns on failures
 
@@ -370,9 +357,9 @@ func main() {
 
 // afterMount does what happens after mount, essentially wait for a signal or
 // for the file system to be unmounted
-func afterMount(c mainConfig, mount cgofuseadapter.MountedFS) {
+func afterMount(c mainConfig, mount gofuseadapter.MountedFS) {
 	ch := make(chan os.Signal, 1)
-	go handleSignals(ch, c.mountPoint)
+	go handleSignals(ch, mount)
 	signal.Notify(ch, os.Interrupt)
 
 	err := mount.Join(context.Background())
@@ -382,13 +369,13 @@ func afterMount(c mainConfig, mount cgofuseadapter.MountedFS) {
 }
 
 // Signal handler for interrupt, should try to unmount the filesystem
-func handleSignals(c chan os.Signal, m string) {
+func handleSignals(c chan os.Signal, m gofuseadapter.MountedFS) {
 	for {
 		s := <-c
 
 		slog.Debug("Received signal exiting", "signal", s)
 		// TODO: Retry on failure?
-		err := doUnmount(m)
+		err := m.Unmount()
 		if err != nil {
 			slog.Error("Unmounting failed", "err", err)
 			os.Exit(1)
