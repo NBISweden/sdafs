@@ -405,6 +405,11 @@ func (s *SDAfs) getDatasets() error {
 				url.QueryEscape(*ds.NextPageToken))
 		}
 
+		// json.Unmarshal doesn't clear non-existant fields so we need
+		// to know if we get a new token
+		ds.NextPageToken = nil
+		ds.Datasets = []string{}
+
 		r, err := s.doRequest(reqURL, "GET", tokenArg)
 		if err != nil {
 			return fmt.Errorf(
@@ -414,6 +419,8 @@ func (s *SDAfs) getDatasets() error {
 		if r == nil {
 			return fmt.Errorf("error while making dataset request: nil response")
 		}
+
+		defer r.Body.Close() //nolint:errcheck
 
 		if r.StatusCode != http.StatusOK {
 			return fmt.Errorf(
@@ -426,8 +433,6 @@ func (s *SDAfs) getDatasets() error {
 
 		text, err := io.ReadAll(r.Body)
 		if err != nil {
-			r.Body.Close() //nolint:errcheck
-
 			return fmt.Errorf(
 				"error while reading dataset response: %w",
 				err)
@@ -435,8 +440,6 @@ func (s *SDAfs) getDatasets() error {
 
 		err = json.Unmarshal(text, &ds)
 		if err != nil {
-			r.Body.Close() //nolint:errcheck
-
 			return fmt.Errorf(
 				"error while doing unmarshal of dataset list %s: %w",
 				string(text), err)
@@ -456,8 +459,6 @@ func (s *SDAfs) getDatasets() error {
 		}
 
 		if ds.NextPageToken == nil || len(*ds.NextPageToken) == 0 {
-			r.Body.Close() //nolint:errcheck
-
 			s.datasets = datasets
 
 			return nil
@@ -644,6 +645,10 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 				url.QueryEscape(*fs.NextPageToken))
 		}
 
+		// json.Unmarshal won't clear fields that don't appear so do it
+		fs.NextPageToken = nil
+		fs.Files = []datasetFile{}
+
 		r, err := s.doRequest(reqURL, "GET", tokenArg)
 		if err != nil {
 			return nil, fmt.Errorf(
@@ -655,9 +660,9 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 			return nil, fmt.Errorf("error while making dataset request: empty response")
 		}
 
-		if r.StatusCode != http.StatusOK {
-			r.Body.Close() //nolint:errcheck
+		defer r.Body.Close() //nolint:errcheck
 
+		if r.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf(
 				"dataset request didn't return 200, we got %d",
 				r.StatusCode)
@@ -665,8 +670,6 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 
 		text, err := io.ReadAll(r.Body)
 		if err != nil {
-			r.Body.Close() //nolint:errcheck
-
 			return nil, fmt.Errorf(
 				"error while reading dataset content response: %w",
 				err)
@@ -674,8 +677,6 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 
 		err = json.Unmarshal(text, &fs)
 		if err != nil {
-			r.Body.Close() //nolint:errcheck
-
 			return nil, fmt.Errorf(
 				"error while doing unmarshal of dataset contents %v: %w",
 				text, err)
@@ -688,8 +689,6 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 		contents = append(contents, fs.Files...)
 
 		if fs.NextPageToken == nil || len(*fs.NextPageToken) == 0 {
-			r.Body.Close() //nolint:errcheck
-
 			return contents, nil
 		}
 	}
