@@ -405,8 +405,8 @@ func (s *SDAfs) getDatasets() error {
 				url.QueryEscape(*ds.NextPageToken))
 		}
 
-		// json.Unmarshal doesn't clear non-existant fields so we need
-		// to know if we get a new token
+		// json.Unmarshal doesn't clear non-existent fields so we do it
+
 		ds.NextPageToken = nil
 		ds.Datasets = []string{}
 
