@@ -13,7 +13,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/jacobsa/fuse"
+	"github.com/NBISweden/sdafs/internal/gofuseadapter"
 )
 
 const REEXEC_MARKER = "SDAFS_REEXEC"
@@ -130,7 +130,7 @@ func reExecNewNS() error {
 	return nil
 }
 
-func reExecRun(m *mainConfig) error {
+func reExecRun(m *mainConfig, mount gofuseadapter.MountedFS) error {
 
 	cmd := exec.Command(m.run)
 
@@ -182,7 +182,7 @@ func reExecRun(m *mainConfig) error {
 
 		if !isExit {
 			// not just exit code non-zero
-			umountErr := fuse.Unmount(m.mountPoint)
+			umountErr := mount.Unmount()
 			if umountErr != nil {
 				/// Just flag this error
 				log.Printf(
@@ -195,7 +195,7 @@ func reExecRun(m *mainConfig) error {
 	}
 
 	//
-	err = fuse.Unmount(m.mountPoint)
+	err = mount.Unmount()
 	if err != nil {
 		return fmt.Errorf("couldn't unmount after run: %w", err)
 	}
