@@ -420,7 +420,11 @@ func (s *SDAfs) getDatasets() error {
 			return fmt.Errorf("error while making dataset request: nil response")
 		}
 
-		defer r.Body.Close() //nolint:errcheck
+		defer func() {
+			if r.Body != nil {
+				r.Body.Close() //nolint:errcheck
+			}
+		}()
 
 		if r.StatusCode != http.StatusOK {
 			return fmt.Errorf(
@@ -462,6 +466,12 @@ func (s *SDAfs) getDatasets() error {
 			s.datasets = datasets
 
 			return nil
+		}
+
+		err = r.Body.Close()
+		r.Body = nil
+		if err != nil {
+			return fmt.Errorf("unexpected error closing body: %w", err)
 		}
 	}
 }
@@ -660,7 +670,11 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 			return nil, fmt.Errorf("error while making dataset request: empty response")
 		}
 
-		defer r.Body.Close() //nolint:errcheck
+		defer func() {
+			if r.Body != nil {
+				r.Body.Close() //nolint:errcheck
+			}
+		}()
 
 		if r.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf(
@@ -690,6 +704,12 @@ func (s *SDAfs) getDatasetContents(datasetName string) ([]datasetFile, error) {
 
 		if fs.NextPageToken == nil || len(*fs.NextPageToken) == 0 {
 			return contents, nil
+		}
+
+		err = r.Body.Close()
+		r.Body = nil
+		if err != nil {
+			return nil, fmt.Errorf("unexpected error closing body: %w", err)
 		}
 	}
 }
