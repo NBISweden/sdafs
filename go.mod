@@ -15,11 +15,11 @@ require (
 	github.com/winfsp/cgofuse v1.6.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.85.1
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/ini.v1 v1.68.0
 	k8s.io/klog/v2 v2.140.0
-	k8s.io/kubelet v0.37.3
+	k8s.io/kubelet v0.37.4
 )
 
 require (
