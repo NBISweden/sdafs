@@ -112,7 +112,7 @@ func preLoadDatasetResponses(t *testing.T) {
 			"size": 14000
 		}],  "nextPageToken":"next3"}`))
 
-	// incorrect
+	// test incorrect structure
 	httpmock.RegisterResponder("GET",
 		"https://my.sda.local/datasets/dataset1/files?pageToken=next3",
 		httpmock.NewStringResponder(200, `{}`))
