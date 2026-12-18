@@ -6,6 +6,8 @@ import (
 	"runtime"
 
 	gofs "github.com/hanwen/go-fuse/v3/fs"
+
+	"github.com/hanwen/go-fuse/v3/fskit"
 )
 
 func platformOptions(c MountConfig) []string {
@@ -19,5 +21,5 @@ func platformOptions(c MountConfig) []string {
 }
 
 func mount(mountPoint string, root gofs.InodeEmbedder, options *gofs.Options, _ MountConfig) (server, error) {
-	return gofs.Mount(mountPoint, root, options)
+	return fskit.Mount(mountPoint, root, options)
 }
