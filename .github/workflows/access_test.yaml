@@ -84,10 +84,10 @@ jobs:
         run: |
 
           MOUNT=/tmp/mount$$
-
           mkdir -p "$MOUNT"
 
-          set -f
+          # Allow fuse to do risk exposing things to other users
+          echo user_allow_other | sudo tee /etc/fuse.conf
 
           for flag in -open -http1 -http2 -chunksize=64 "-owner=$(id -u)"; do
 
