@@ -3,13 +3,32 @@ package main
 import (
 	"fmt"
 	"log"
+	"log/slog"
 	"sync"
 
-	"github.com/NBISweden/sdafs/internal/cgofuseadapter"
+	"github.com/NBISweden/sdafs/internal/gofuseadapter"
 	"github.com/NBISweden/sdafs/internal/sdafs"
 )
 
-func detachAndMount(c mainConfig, fs *sdafs.SDAfs) (cgofuseadapter.MountedFS, error) {
+func doMount(c mainConfig, fs *sdafs.SDAfs) (gofuseadapter.MountedFS, error) {
+	mountConfig := gofuseadapter.MountConfig{
+		FSName:     fmt.Sprintf("SDA_%s", c.sdafsconf.RootURL),
+		VolumeName: "SDA",
+		AllowOther: c.open,
+		Debug:      c.fuseDebug,
+	}
+
+	mount, err := gofuseadapter.Mount(c.mountPoint, fs, mountConfig)
+
+	if err == nil {
+		slog.Info("SDA mount ready", "rootURL", c.sdafsconf.RootURL,
+			"mountpoint", c.mountPoint)
+	}
+
+	return mount, err
+}
+
+func detachAndMount(c mainConfig, fs *sdafs.SDAfs) (gofuseadapter.MountedFS, error) {
 	errpipe, err := detachIfNeeded(c)
 
 	pipelock := sync.Mutex{}

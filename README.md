@@ -11,8 +11,15 @@ off-platform.
 This filesystem is supported for use under Windows, but has some caveats:
 
 - use of [winfsp](https://winfsp.dev/) is required, it needs to be installed for
-  sdafs to work
+  sdafs to work (the "Core" component is enough)
+- only 64-bit Windows (amd64 and arm64) is supported
+- the mount point must be a drive letter (e.g. `X:`) or a directory that does
+  not exist yet
 - sdafs doesn't currently have built-in detaching on Windows
+
+### macOS
+
+On macOS, [macFUSE](https://macfuse.github.io/) needs to be installed.
 
 ### FUSE driver
 

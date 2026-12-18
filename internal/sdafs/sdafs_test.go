@@ -504,21 +504,21 @@ func TestDatasetLoad(t *testing.T) {
 	assert.Equal(t, 7, len(sda.inodes), "inodes in sda is unexpected length")
 
 	// NB: inodes is a map, not an array
-	err = sda.checkLoaded(sda.inodes[2])
+	err = sda.checkLoaded(context.TODO(), sda.inodes[2])
 	assert.Nil(t, err, "Unexpected error")
 
 	httpmock.RegisterResponder("GET",
 		"https://my.sda.local/datasets/dataset2/files",
 		httpmock.NewStringResponder(500, `[]`))
-	err = sda.checkLoaded(sda.inodes[3])
+	err = sda.checkLoaded(context.TODO(), sda.inodes[3])
 	assert.NotNil(t, err, "Unexpected lack of error")
 
-	err = sda.checkLoaded(sda.inodes[4])
+	err = sda.checkLoaded(context.TODO(), sda.inodes[4])
 	assert.Nil(t, err, "Unexpected error")
 	assert.Equal(t, 12, len(sda.inodes), "inodes in sda is unexpected length")
 
 	// Repeat should just return directly with the same visible result
-	err = sda.checkLoaded(sda.inodes[4])
+	err = sda.checkLoaded(context.TODO(), sda.inodes[4])
 	assert.Nil(t, err, "Unexpected error")
 	assert.Equal(t, 12, len(sda.inodes), "inodes in sda is unexpected length")
 

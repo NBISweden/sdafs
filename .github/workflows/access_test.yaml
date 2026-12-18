@@ -84,16 +84,18 @@ jobs:
         run: |
 
           MOUNT=/tmp/mount$$
-
           mkdir -p "$MOUNT"
 
-          for flags in "" "-usecgofuse"; do
+          # Allow fuse to do risk exposing things to other users
+          echo user_allow_other | sudo tee /etc/fuse.conf
+
+          for flag in -open -http1 -http2 -chunksize=64 "-owner=$(id -u)"; do
 
             echo Starting mount with flags "$flags"
 
             # Launch sdafs to mount
             ./sdafs -credentialsfile ./s3cmd.conf \
-              -rootURL http://localhost:8085/ $flags \
+              -rootURL http://localhost:8085/ "$flag" \
               "$MOUNT"
 
             # Do some operations that could trigger errors
