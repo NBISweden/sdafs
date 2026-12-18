@@ -1,10 +1,6 @@
-//go:build !windows
-
 package gofuseadapter
 
 import (
-	"runtime"
-
 	gofs "github.com/hanwen/go-fuse/v3/fs"
 
 	"github.com/hanwen/go-fuse/v3/fskit"
@@ -13,7 +9,7 @@ import (
 func platformOptions(c MountConfig) []string {
 	options := []string{"ro"}
 
-	if runtime.GOOS == "darwin" && c.VolumeName != "" {
+	if c.VolumeName != "" {
 		options = append(options, "volname="+c.VolumeName)
 	}
 
