@@ -329,6 +329,7 @@ func (s *SDAfs) doRequest(relPath, method string, extras ...string) (*http.Respo
 		reqURL = reqURL + adder
 	}
 
+	slog.Debug("Doing http request", "url", reqURL)
 	req, err := http.NewRequest(method, reqURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf(
