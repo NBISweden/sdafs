@@ -1209,21 +1209,14 @@ func (s *SDAfs) checkLoaded(ctx context.Context, i *inode) error {
 		s.maplock.Lock()
 	}
 
+	// maplock is held here (and we shouldn't get here if we shouldn't load)
 	done := make(chan struct{})
 	s.loading[i.dataset] = done
 	s.maplock.Unlock()
 
 	slog.Info("Loading dataset", "dataset", i.dataset)
 
-	err := s.loadDataset(i.dataset)
-
-	s.maplock.Lock()
-	delete(s.loading, i.dataset)
-	if err == nil {
-		i.loaded = true
-	}
-	s.maplock.Unlock()
-	close(done)
+	err := s.loadDatasetSignalling(i, done)
 
 	if err != nil {
 		slog.Error("Couldn't load dataset",
@@ -1232,6 +1225,31 @@ func (s *SDAfs) checkLoaded(ctx context.Context, i *inode) error {
 		return fmt.Errorf("couldn't load dataset %s: %w", i.dataset, err)
 	}
 
+	return nil
+}
+
+// loadDatasetSignalling loads the dataset for i and then, even if loading
+// panics, removes the entry in loading and closes done so that waiters
+// are released instead of hanging forever
+func (s *SDAfs) loadDatasetSignalling(i *inode, done chan struct{}) (err error) {
+
+	loaded := false
+
+	defer func() {
+		s.maplock.Lock()
+		delete(s.loading, i.dataset)
+		i.loaded = loaded
+		s.maplock.Unlock()
+		close(done)
+	}()
+
+	err = s.loadDataset(i.dataset)
+
+	if err != nil {
+		return fmt.Errorf("error while loading dataset: %w", err)
+	}
+
+	loaded = true
 	return nil
 }
 
@@ -1522,9 +1540,13 @@ func (s *SDAfs) ReadFile(
 		return EIO
 	}
 
-	r.lock.Lock()
 	s.maplock.RUnlock()
 
+	// Don't hold maplock while waiting for the handle lock, another read on
+	// the same handle may take a while and would then block everyone needing
+	// maplock for writing (and, since RWMutex favours writers, all readers
+	// after them)
+	r.lock.Lock()
 	defer r.lock.Unlock()
 
 	pos, err := r.reader.Seek(op.Offset, io.SeekStart)
