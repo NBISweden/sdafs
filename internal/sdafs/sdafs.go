@@ -862,6 +862,18 @@ func (s *SDAfs) attachSDAObject(dirs map[string]*inode,
 	split := strings.Split(entry.cleanPath, "/")
 
 	if s.conf.SkipLevels > 0 {
+		// We need at least one component (the file itself) left after
+		// skipping, there's nowhere to place it otherwise
+		if len(split) <= s.conf.SkipLevels {
+			slog.Warn("Path too shallow for configured levels to skip, "+
+				"not presenting file",
+				"dataset", dataSetName,
+				"path", entry.cleanPath,
+				"skiplevels", s.conf.SkipLevels)
+
+			return
+		}
+
 		split = split[s.conf.SkipLevels:]
 	}
 

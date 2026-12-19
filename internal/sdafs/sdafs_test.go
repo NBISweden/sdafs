@@ -720,3 +720,60 @@ func TestRunCryptSuite(t *testing.T) {
 
 	suite.Run(t, &s)
 }
+
+func TestAttachSDAObjectSkipLevels(t *testing.T) {
+	httpmock.Activate()
+	defer httpmock.DeactivateAndReset()
+
+	preLoadDatasetResponses(t)
+
+	c := Conf{CredentialsFile: "test.ini",
+		RootURL:    "https://my.sda.local/",
+		HTTPClient: http.DefaultClient}
+
+	sda, err := NewSDAfs(&c)
+	assert.Nil(t, err, "Unexpected error")
+
+	contents := []datasetFile{
+		{FileID: "1", DatasetFilePath: "a/b/deep"},
+		{FileID: "2", DatasetFilePath: "a/level"},
+		{FileID: "3", DatasetFilePath: "top"},
+	}
+	sda.trimNames(contents)
+
+	names := func(in *inode) []string {
+		n := []string{}
+		for _, e := range in.entries {
+			n = append(n, e.Name)
+		}
+		return n
+	}
+
+	for _, tc := range []struct {
+		skip     int
+		expected []string
+	}{
+		{0, []string{"a", "top"}},
+		// "top" has only one level and can't skip one
+		{1, []string{"b", "level"}},
+		// "level" has exactly as many levels as are skipped, that used to panic
+		{2, []string{"deep"}},
+		{5, []string{}},
+	} {
+		sda.conf.SkipLevels = tc.skip
+
+		base := &inode{dir: true, dataset: "dataset1", key: "/",
+			entries: make([]Dirent, 0)}
+		sda.addInode(base)
+		dirs := map[string]*inode{"": base}
+
+		assert.NotPanics(t, func() {
+			for _, entry := range contents {
+				sda.attachSDAObject(dirs, entry, "dataset1")
+			}
+		}, "Unexpected panic with %d levels skipped", tc.skip)
+
+		assert.Equal(t, tc.expected, names(base),
+			"Unexpected entries with %d levels skipped", tc.skip)
+	}
+}
