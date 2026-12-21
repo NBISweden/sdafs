@@ -42,6 +42,8 @@ func newRoot(s sda) *node {
 	return &node{sda: s, id: sdafs.RootInodeID}
 }
 
+// Force verification that these are achievable
+
 var _ = (gofs.NodeGetattrer)((*node)(nil))
 var _ = (gofs.NodeLookuper)((*node)(nil))
 var _ = (gofs.NodeOpendirer)((*node)(nil))
