@@ -6,9 +6,14 @@ off-platform.
 
 ## About
 
+sdafs allows for attaching to ("mounting") a SDA Download server so that the
+available datasets appear available locally.
+
+## Supported platforms
+
 ### Windows
 
-This filesystem is supported for use under Windows, but has some caveats:
+sdafs is supported for use under Windows, but has some caveats:
 
 - use of [winfsp](https://winfsp.dev/) is required, it needs to be installed for
   sdafs to work (the "Core" component is enough)
@@ -19,20 +24,20 @@ This filesystem is supported for use under Windows, but has some caveats:
 
 ### macOS
 
-On macOS, [macFUSE](https://macfuse.github.io/) needs to be installed.
+On recent versions of macOS, sdafs is supported for use with
+[macFUSE](https://macfuse.github.io/) and its FSKit components (the kernel
+extension requiring reduced security level is _NOT_ necessary).
 
-### FUSE driver
+### Linux (traditional FUSE setup)
 
 This should work as user (without additional privileges) installation on any
 modern system providing the FUSE stack (i.e. `fusermount3`).
 
-## Version selection
+## Legacy support
 
-There currently exist two versions of sdafs, corresponding to different
-versions of the download service for the sensitive data archive.
-
-Version 1 is legacy and receives needed fixes only. Version 2 is considered
-under development and welcomes suggestions.
+For use with the older download interface for the SDA, there's a legacy version
+(v1) of sdafs that still receives important updates. There is no guarantee for
+future maintenance of this verison. This version is also not supported on macOS.
 
 To determine which version you need, you can see whether your download service offers
 a `/service-info` (e.g.
