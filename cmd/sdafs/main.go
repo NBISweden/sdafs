@@ -122,7 +122,7 @@ func getConfigs() mainConfig {
 			", this might help in some situations where regular mounts are not allowed")
 	}
 
-	flag.BoolVar(&fuseDebug, "fusedebug", false, "Log all FUSE requests (verbose)")
+	flag.BoolVar(&fuseDebug, "fusedebug", false, "Enable go-fuse-internal debug logging (verbose)")
 
 	if runtime.GOOS == "windows" {
 		open = true
