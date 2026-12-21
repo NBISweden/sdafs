@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"log/slog"
 	"os"
@@ -245,17 +243,9 @@ func getConfigs() mainConfig {
 		conf.CacheSize = uint64(cacheSize * 1024 * 1024)
 	}
 
-	if runtime.GOOS == "windows" {
-		_, err := os.Stat(mountPoint)
-		if err == nil {
-			log.Fatalf("on Windows, mountpoint must not exist")
-		}
-
-		if !errors.Is(err, fs.ErrNotExist) {
-			log.Fatalf("unexpected error when checking mountpoint %s: %v",
-				mountPoint,
-				err)
-		}
+	err = checkMountPoint(mountPoint)
+	if err != nil {
+		log.Fatalf("error when checking mount point: %v", err)
 	}
 
 	m := mainConfig{mountPoint: mountPoint,
@@ -292,23 +282,6 @@ func repointLog(m mainConfig) {
 	slog.SetDefault(logger)
 }
 
-func checkMountDir(m mainConfig) {
-	if runtime.GOOS == "windows" {
-		return
-	}
-
-	st, err := os.Stat(m.mountPoint)
-
-	if err != nil {
-		log.Fatalf("Error while checking desired mount point %s: %v",
-			m.mountPoint, err)
-	}
-
-	if !st.IsDir() {
-		log.Fatalf("Error while checking mount point %s: not a directory", m.mountPoint)
-	}
-}
-
 func main() {
 	c := getConfigs()
 
@@ -319,8 +292,6 @@ func main() {
 
 		log.Fatalf("failed to re-execute for unsharing: %v", err)
 	}
-
-	checkMountDir(c)
 
 	fs, err := sdafs.NewSDAfs(c.sdafsconf)
 	if err != nil {
