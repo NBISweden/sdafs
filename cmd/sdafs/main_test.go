@@ -7,6 +7,8 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,15 @@ import (
 
 // The handling of checking things that should exit is based on
 // https://stackoverflow.com/a/33404435
+
+func goodMountpoint(t *testing.T) string {
+	if runtime.GOOS == "linux" {
+		return t.TempDir()
+	}
+
+	// macOS/Windows - mount point may not exist
+	return filepath.Join(t.TempDir(), "doesnotexist")
+}
 
 func TestConfOptionNoMountPoint(t *testing.T) {
 	if os.Getenv("BE_CRASHER") == "1" {
@@ -40,7 +51,7 @@ func TestVersion(t *testing.T) {
 
 func TestBadChunkSize(t *testing.T) {
 	if os.Getenv("BE_CRASHER") == "1" {
-		os.Args = []string{"binary", "-chunksize", "30", "mountpoint"}
+		os.Args = []string{"binary", "-chunksize", "30", goodMountpoint(t)}
 		flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 		flag.Parse()
 		getConfigs()
@@ -52,7 +63,7 @@ func TestBadChunkSize(t *testing.T) {
 
 func TestBadMaxRetries(t *testing.T) {
 	if os.Getenv("BE_CRASHER") == "1" {
-		os.Args = []string{"binary", "-maxretries", "90", "mountpoint"}
+		os.Args = []string{"binary", "-maxretries", "90", goodMountpoint(t)}
 		flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 		flag.Parse()
 		getConfigs()
@@ -64,7 +75,7 @@ func TestBadMaxRetries(t *testing.T) {
 
 func TestBadUID(t *testing.T) {
 	if os.Getenv("BE_CRASHER") == "1" {
-		os.Args = []string{"binary", "-owner", "9000000000", "mountpoint"}
+		os.Args = []string{"binary", "-owner", "9000000000", goodMountpoint(t)}
 		flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 		flag.Parse()
 		getConfigs()
@@ -76,7 +87,7 @@ func TestBadUID(t *testing.T) {
 
 func TestBadGID(t *testing.T) {
 	if os.Getenv("BE_CRASHER") == "1" {
-		os.Args = []string{"binary", "-group", "80000000000", "mountpoint"}
+		os.Args = []string{"binary", "-group", "80000000000", goodMountpoint(t)}
 		flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 		flag.Parse()
 		getConfigs()
@@ -89,11 +100,12 @@ func TestBadGID(t *testing.T) {
 func TestConfOptions(t *testing.T) {
 	safeArgs := os.Args
 
-	os.Args = []string{"binary", "mountpoint"}
+	mp := goodMountpoint(t)
+	os.Args = []string{"binary", mp}
 	flag.Parse()
 	c := getConfigs()
 
-	assert.Equal(t, "mountpoint", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Equal(t, false, c.foreground,
@@ -106,12 +118,14 @@ func TestConfOptions(t *testing.T) {
 	assert.Equal(t, false, c.sdafsconf.SpecifyUID,
 		"owner wasn't passed but SpecifyGID is set")
 
-	os.Args = []string{"binary", "-log", "somelog", "-foreground", "mount2"}
+	mp = goodMountpoint(t)
+
+	os.Args = []string{"binary", "-log", "somelog", "-foreground", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 
-	assert.Equal(t, "mount2", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Equal(t, true, c.foreground,
@@ -120,12 +134,13 @@ func TestConfOptions(t *testing.T) {
 	assert.Equal(t, "somelog", c.logFile,
 		"Not value of logfile as expected")
 
-	os.Args = []string{"binary", "mount3"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 
-	assert.Equal(t, "mount3", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Equal(t, false, c.foreground,
@@ -134,12 +149,13 @@ func TestConfOptions(t *testing.T) {
 	assert.Equal(t, "sdafs.log", c.logFile,
 		"Not value of logfile as expected")
 
-	os.Args = []string{"binary", "-foreground", "mount4"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-foreground", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 
-	assert.Equal(t, "mount4", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Equal(t, true, c.foreground,
@@ -154,12 +170,13 @@ func TestConfOptions(t *testing.T) {
 	assert.Equal(t, false, c.sdafsconf.SpecifyFilePerms,
 		"Not default value for fileperms as expected")
 
-	os.Args = []string{"binary", "-open", "mount5"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-open", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 
-	assert.Equal(t, "mount5", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Equal(t, true, c.sdafsconf.SpecifyDirPerms,
@@ -176,23 +193,25 @@ func TestConfOptions(t *testing.T) {
 
 	defaultCacheWithMem := c.sdafsconf.CacheSize
 
-	os.Args = []string{"binary", "-cachesize", "10", "mount6"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-cachesize", "10", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 
-	assert.Equal(t, "mount6", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Equal(t, uint64(10*1024*1024), c.sdafsconf.CacheSize,
 		"Did not see expected cache size")
 
-	os.Args = []string{"binary", "-cachemempercent", "90", "mount7"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-cachemempercent", "90", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 
-	assert.Equal(t, "mount7", c.mountPoint,
+	assert.Equal(t, mp, c.mountPoint,
 		"Didn't pick up expected mountpoint")
 
 	assert.Less(t, uint64(0), c.sdafsconf.CacheSize,
@@ -201,7 +220,8 @@ func TestConfOptions(t *testing.T) {
 	assert.Greater(t, c.sdafsconf.CacheSize, defaultCacheWithMem,
 		"Cache with 90% of RAM not larger than with default (8%)")
 
-	os.Args = []string{"binary", "-owner", "20", "mount8"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-owner", "20", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
@@ -211,7 +231,8 @@ func TestConfOptions(t *testing.T) {
 		"unexpected uid in sdafs config")
 
 	// test group flag
-	os.Args = []string{"binary", "-group", "30", "mount8"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-group", "30", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
@@ -221,7 +242,8 @@ func TestConfOptions(t *testing.T) {
 		"unexpected gid in sdafs config")
 
 	// test datasets flag
-	os.Args = []string{"binary", "-datasets", "abcdefg,hijk", "mount9"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-datasets", "abcdefg,hijk", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
@@ -229,14 +251,16 @@ func TestConfOptions(t *testing.T) {
 	assert.Equal(t, []string{"abcdefg", "hijk"}, c.sdafsconf.DatasetsToShow,
 		"dataset options not parsed as expected")
 
-	os.Args = []string{"binary", "mount10"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
 	assert.Equal(t, 0, len(c.sdafsconf.DatasetsToShow),
 		"Unexpected datasets limit")
 
-	os.Args = []string{"binary", "-cachettl", "4h20m30s", "mount11"}
+	mp = goodMountpoint(t)
+	os.Args = []string{"binary", "-cachettl", "4h20m30s", mp}
 	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
 	flag.Parse()
 	c = getConfigs()
