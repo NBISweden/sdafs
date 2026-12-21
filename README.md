@@ -37,7 +37,7 @@ modern system providing the FUSE stack (i.e. `fusermount3`).
 
 For use with the older download interface for the SDA, there's a legacy version
 (v1) of sdafs that still receives important updates. There is no guarantee for
-future maintenance of this verison. This version is also not supported on macOS.
+future maintenance of this version. This version is also not supported on macOS.
 
 To determine which version you need, you can see whether your download service offers
 a `/service-info` (e.g.
