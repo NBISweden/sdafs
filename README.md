@@ -24,6 +24,9 @@ sdafs is supported for use under Windows, but has some caveats:
   unmount the file system, terminate sdafs (e.g. by pressing Ctrl-C in the
   terminal where it's running)
 
+When downloading, pick `x86_64` for most PCs (Intel or AMD), or `arm64` for
+ARM-based PCs (e.g. Snapdragon), as shown under Settings -> System -> About.
+
 ### macOS
 
 On macOS 26 and later, sdafs is supported for use with
@@ -106,10 +109,11 @@ two (or more) smaller.
 
 ### Troubleshooting
 
-By default, `sdafs` will daemonize after some rudimentary checks. After that,
-additional messages can be seen in the log file (`sdafs.log` in the current
-directory unless overridden when running in the background). Alternatively,
-`sdafs` can be run without detaching with by passing `--foreground`.
+By default (except on Windows), `sdafs` will daemonize after some rudimentary
+checks. After that, additional messages can be seen in the log file (`sdafs.log`
+in the current directory unless overridden when running in the background).
+Alternatively, `sdafs` can be run without detaching by passing
+`--foreground` (this is the default mode on Windows).
 
 The verbosity of messages can be controlled through `--loglevel`, which takes
 a number corresponding to [slog levels](https://pkg.go.dev/log/slog#Level). To
