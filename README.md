@@ -6,8 +6,8 @@ off-platform.
 
 ## About
 
-sdafs allows for attaching to ("mounting") a SDA Download server so that the
-available datasets appear available locally.
+sdafs allows for attaching to ("mounting") an SDA Download server so that the
+datasets you have access to appear as local files.
 
 ## Supported platforms
 
@@ -20,33 +20,47 @@ sdafs is supported for use under Windows, but has some caveats:
 - only 64-bit Windows (amd64 and arm64) is supported
 - the mount point must be a drive letter (e.g. `X:`) or a directory that does
   not exist yet
-- sdafs doesn't currently have built-in detaching on Windows
+- sdafs doesn't currently have built-in unmounting or detaching on Windows, to
+  unmount the file system, terminate sdafs (e.g. by pressing Ctrl-C in the
+  terminal where it's running)
 
 ### macOS
 
-On recent versions of macOS, sdafs is supported for use with
+On macOS 26 and later, sdafs is supported for use with
 [macFUSE](https://macfuse.github.io/) and its FSKit components (the kernel
 extension requiring reduced security level is _NOT_ necessary).
 
+For special information about macOS, see
+[macOS peculiarities](#macos-peculiarities) below.
+
+When downloading, macOS is identified as Darwin (the Unix-like core system used
+by macOS). Pick `arm64` for Apple Silicon (M1 and later) or `x86_64` for
+Intel-based Macs.
+
 ### Linux (traditional FUSE setup)
 
-This should work as user (without additional privileges) installation on any
+This should work as a regular user (without additional privileges) on any
 modern system providing the FUSE stack (i.e. `fusermount3`).
 
 ## Legacy support
 
 For use with the older download interface for the SDA, there's a legacy version
-(v1) of sdafs that still receives important updates. There is no guarantee for
-future maintenance of this version. This version is also not supported on macOS.
+(version 1) of sdafs that still receives important updates. There is no guarantee
+for future maintenance of this version. This version is also not supported on
+macOS.
 
-To determine which version you need, you can see whether your download service offers
-a `/service-info` (e.g.
+To determine which version you need, you can see whether your download service
+offers a `/service-info` (e.g.
 [https://download.bp.nbis.se/service-info](https://download.bp.nbis.se/service-info)).
 If that works and gives you something about "SDA Download", the service you
-want to use likely runs version 2 of the download service and you should pick
-that version of sdafs. If you instead get an error (e.g. 404/Not found), they're
-probably running the legacy download service and you'll need to use sdafs
-version 1.
+want to use likely runs a recent enough version of the download service and you
+should pick the mainline version of sdafs.
+
+If you instead get an error (e.g. 404/Not found), they're probably running the
+legacy download service and you'll need to use sdafs version 1.
+
+To download the legacy version, pick the most recent v1 release from the GitHub
+[Releases](../../releases) page.
 
 ## Installation
 
@@ -100,6 +114,23 @@ directory unless overridden when running in the background). Alternatively,
 The verbosity of messages can be controlled through `--loglevel`, which takes
 a number corresponding to [slog levels](https://pkg.go.dev/log/slog#Level). To
 get more than you probably want, use a low number, e.g. `-50` (minus fifty).
+
+#### macOS peculiarities
+
+You probably need to remove sdafs from quarantine before use,
+e.g. `xattr -d com.apple.quarantine ./sdafs` should accomplish that from a
+terminal where you have unpacked your download.
+
+The system also offers other protections that limit where you may use sdafs. A
+number of directories will be unavailable for mounting (at that level and below
+them), these currently include `Desktop`, `Documents`, `Downloads` and `Library`
+in your home directory.
+
+From testing, just installing macFUSE should be enough, but if you
+see issues related to that, you may want to visit System Settings -> General ->
+Login Items & Extensions -> Extensions, select "By Category" and press the
+information button (i in a circle) for File System Extensions. You should see
+`macFUSE` and `macFUSE (local)` and both should be enabled.
 
 ### Permissions
 
